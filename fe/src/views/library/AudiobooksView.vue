@@ -1530,28 +1530,9 @@ const groupedCollections = computed(() => {
       if (!key) continue
       if (!groups.has(key)) {
         if (groupBy.value === 'authors') {
-          // Prefer override (fetched author image) first, then author ASIN, then book cover
-          let cover: string | undefined = undefined
-          try {
-            // Use override if we've already fetched author image for this name
-            // `authorCoverOverrides` is a reactive map populated asynchronously below
-            // (declared further down in this file via `reactive`).
-            // Access via (global) variable — will be undefined initially.
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore
-            if (authorCoverOverrides && authorCoverOverrides[key]) {
-              // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-              // @ts-ignore
-              cover = authorCoverOverrides[key]
-            }
-          } catch {}
-
-          if (!cover) {
-            try {
-              const asin = (book as unknown as { authorAsins?: string[] })?.authorAsins?.[0]
-              if (asin) cover = buildApiPath(`/images/${encodeURIComponent(asin)}`)
-            } catch {}
-          }
+          // Legacy ASIN lists have no names and may predate an author edit or
+          // rescan. Use only a portrait resolved for this author's name.
+          const cover = authorCoverOverrides[key]
 
           groups.set(key, { name: key, count: 0, coverUrl: cover })
         } else {
@@ -1561,12 +1542,6 @@ const groupedCollections = computed(() => {
       const group = groups.get(key)!
       group.count++
       const bookCover = getBookImageUrl(book)
-      if (groupBy.value === 'authors') {
-        try {
-          const authorAsin = (book as unknown as { authorAsins?: string[] })?.authorAsins?.[0]
-          if (authorAsin) group.coverUrl = buildApiPath(`/images/${encodeURIComponent(authorAsin)}`)
-        } catch {}
-      }
       if (groupBy.value === 'series' && group.coverUrls && group.coverUrls.length < 8) {
         if (bookCover && !group.coverUrls.includes(bookCover)) {
           group.coverUrls.push(bookCover)
@@ -1609,12 +1584,6 @@ const authorHasSpecificCoverMap = computed<Record<string, boolean>>(() => {
   const map: Record<string, boolean> = {}
   for (const [name, cover] of Object.entries(authorCoverOverrides)) {
     if (name && cover) map[name] = true
-  }
-  for (const book of filteredAndSortedAudiobooks.value) {
-    const name = book.authors?.[0]
-    if (!name) continue
-    const authorAsin = (book as unknown as { authorAsins?: string[] })?.authorAsins?.[0]
-    if (authorAsin) map[name] = true
   }
   return map
 })

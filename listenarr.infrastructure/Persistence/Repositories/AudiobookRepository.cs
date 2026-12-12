@@ -187,34 +187,6 @@ namespace Listenarr.Infrastructure.Persistence.Repositories
             return true;
         }
 
-        public async Task<string?> GetAuthorAsinByNameAsync(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name)) return null;
-
-            var target = NormalizeAuthorName(name);
-
-            // Materialize first because SQLite cannot translate list-property checks on our JSON-backed columns.
-            var candidates = await _db.Audiobooks
-                .AsNoTracking()
-                .ToListAsync();
-
-            foreach (var b in candidates)
-            {
-                if (b.AuthorAsins == null || b.AuthorAsins.Count == 0 || b.Authors == null || b.Authors.Count == 0)
-                {
-                    continue;
-                }
-
-                if (b.Authors.Any(a => NormalizeAuthorName(a) == target))
-                {
-                    var asin = b.AuthorAsins.FirstOrDefault();
-                    if (!string.IsNullOrWhiteSpace(asin)) return asin;
-                }
-            }
-
-            return null;
-        }
-
         public async Task<AuthorCacheEntry?> GetCachedAuthorByNameAsync(string name, string region)
         {
             var normalizedName = NormalizeAuthorName(name);
@@ -456,16 +428,6 @@ namespace Listenarr.Infrastructure.Persistence.Repositories
         public async Task SaveChangesAsync(System.Threading.CancellationToken ct = default)
         {
             await _db.SaveChangesAsync(ct);
-        }
-
-        public async Task<List<Audiobook>> GetMonitoredAudiobooksForSearchAsync(DateTime cutoff, System.Threading.CancellationToken ct = default)
-        {
-            return await _db.Audiobooks
-                .Include(a => a.QualityProfile)
-                .Where(a => a.Monitored &&
-                            a.QualityProfileId != null &&
-                            (a.LastSearchTime == null || a.LastSearchTime < cutoff))
-                .ToListAsync(ct);
         }
 
         public async Task NormalizeJsonColumnsAsync(System.Threading.CancellationToken ct = default)

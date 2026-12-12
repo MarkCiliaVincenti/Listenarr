@@ -181,7 +181,7 @@ namespace Listenarr.Application.Downloads.Submission
                 if (downloadClientId == null)
                 {
                     var clientType = isTorrent ? "torrent" : "NZB";
-                    var neededClients = isTorrent ? "qBittorrent or Transmission" : "SABnzbd or NZBGet";
+                    var neededClients = isTorrent ? "qBittorrent, Transmission, or Deluge" : "SABnzbd or NZBGet";
                     throw new Exception($"No suitable download client found for {clientType}. Please configure and enable a {clientType} client ({neededClients}) in Settings.");
                 }
 
@@ -356,8 +356,23 @@ namespace Listenarr.Application.Downloads.Submission
             }
 
             await downloadRepository.UpdateAsync(download);
+            await NotifyStatusChangeAsync(previous.Status, download);
+        }
 
-            switch (previous.Status, download.Status)
+        public async Task<bool> TryUpdateFromClientPollAsync(Download expected, Download updated, CancellationToken ct = default)
+        {
+            if (!await downloadRepository.TryUpdateFromClientPollAsync(expected, updated, ct))
+            {
+                return false;
+            }
+
+            await NotifyStatusChangeAsync(expected.Status, updated);
+            return true;
+        }
+
+        private async Task NotifyStatusChangeAsync(DownloadStatus previousStatus, Download download)
+        {
+            switch (previousStatus, download.Status)
             {
                 case var (old, next) when old == next:
                     return;
